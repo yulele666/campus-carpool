@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的行程 | 校园拼车平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', 'Microsoft YaHei', sans-serif; }
+        .bg-gradient-header { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); }
+        .tab-btn.active { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen pb-20">
+
+<!-- 导航栏 -->
+<nav class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex justify-between items-center">
+        <a href="/" class="flex items-center gap-2">
+            <div class="bg-indigo-600 p-1.5 rounded-lg text-white">
+                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+            </div>
+            <span class="font-bold text-gray-800">返回首页</span>
+        </a>
+        <div class="flex items-center gap-6 text-sm font-medium text-gray-500">
+            <a href="/messages" class="relative group">
+                <i data-lucide="message-circle" class="w-5 h-5"></i>
+                <span th:if="${unreadCount > 0}" th:text="${unreadCount}"
+                      class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] w-4 h-4 flex items-center justify-center rounded-full"></span>
+            </a>
+            <span sec:authentication="name" class="text-gray-700"></span>
+        </div>
+    </div>
+</nav>
+
+<div class="max-w-5xl mx-auto px-4 py-8">
+    <!-- 顶部标题 -->
+    <div class="bg-gradient-header rounded-3xl p-8 text-white mb-6">
+        <h1 class="text-3xl font-bold mb-2 flex items-center gap-2">
+            <i data-lucide="route" class="w-8 h-8"></i>
+            我的行程
+        </h1>
+        <p class="opacity-90">管理你发布和参与的所有拼车</p>
+    </div>
+
+    <!-- 消息提示 -->
+    <div th:if="${message}"
+         th:class="${messageType == 'success' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'} + ' mb-6 p-4 rounded-xl border flex items-center gap-3'">
+        <i th:data-lucide="${messageType == 'success' ? 'check-circle' : 'alert-circle'}"></i>
+        <span th:text="${message}" class="font-medium"></span>
+    </div>
+
+    <!-- 选项卡 -->
+    <div class="flex bg-white rounded-2xl p-1.5 mb-8 shadow-sm border border-gray-100">
+        <button onclick="showTab('driver')" class="tab-btn active flex-1 text-center py-3.5 rounded-xl font-semibold text-gray-700 transition-all">
+            我发布的拼车
+        </button>
+        <button onclick="showTab('passenger')" class="tab-btn flex-1 text-center py-3.5 rounded-xl font-semibold text-gray-700 transition-all">
+            我加入的拼车
+        </button>
+    </div>
+
+    <!-- 我发布的拼车 -->
+    <div id="driver-tab" class="tab-content active">
+        <div th:if="${#lists.isEmpty(driverCarpools)}" class="text-center py-16 bg-white rounded-3xl border border-dashed border-gray-200">
+            <i data-lucide="folder-empty" class="w-12 h-12 text-gray-300 mx-auto mb-4"></i>
+            <p class="text-gray-500 mb-4">暂无发布的拼车</p>
+            <a href="/publish" class="inline-block px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition">去发布</a>
+        </div>
+
+        <div th:each="carpool : ${driverCarpools}" class="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 mb-4 hover:shadow-md transition">
+            <div class="flex justify-between items-start mb-4">
+                <h3 class="text-xl font-bold text-gray-800">
+                    <span th:text="${carpool.fromPlace}"></span> → <span th:text="${carpool.toPlace}"></span>
+                </h3>
+                <div class="text-right">
+                    <p class="text-2xl font-bold text-indigo-600" th:text="${carpool.price}"></p>
+                    <p class="text-xs text-gray-400">元/人</p>
+                </div>
+            </div>
+
+            <div class="space-y-2.5 text-sm text-gray-600 mb-5">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="clock" class="w-4 h-4 text-gray-400"></i>
+                    <span th:text="${carpool.formattedDepartTime}"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4 text-gray-400"></i>
+                    剩余 <span th:text="${carpool.seatsLeft}"></span>/<span th:text="${carpool.seatsTotal}"></span> 座
+                </div>
+                <div>
+                    <!-- 修正：用多个 th:if 替代三元运算符 -->
+                    <span th:if="${carpool.status == 0}" class="bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full text-xs font-semibold">招募中</span>
+                    <span th:if="${carpool.status == 1}" class="bg-orange-50 text-orange-600 px-2.5 py-1 rounded-full text-xs font-semibold">已成团</span>
+                    <span th:if="${carpool.status == 2}" class="bg-emerald-50 text-emerald-600 px-2.5 py-1 rounded-full text-xs font-semibold">已出发</span>
+                    <span th:if="${carpool.status == 3}" class="bg-green-50 text-green-700 px-2.5 py-1 rounded-full text-xs font-semibold">已完成</span>
+                    <span th:if="${carpool.status == 4}" class="bg-rose-50 text-rose-600 px-2.5 py-1 rounded-full text-xs font-semibold">已取消</span>
+                </div>
+            </div>
+
+            <div class="flex gap-3 flex-wrap">
+                <a th:href="@{/detail/{id}(id=${carpool.id})}"
+                   class="px-4 py-2.5 bg-indigo-50 text-indigo-600 font-semibold rounded-xl hover:bg-indigo-100 transition">
+                    查看详情
+                </a>
+
+                <form th:if="${carpool.status == 1}" th:action="@{/start/{id}(id=${carpool.id})}" method="post">
+                    <button type="submit" onclick="return confirm('确认出发吗？')"
+                            class="px-4 py-2.5 bg-cyan-50 text-cyan-600 font-semibold rounded-xl hover:bg-cyan-100 transition">
+                        确认出发
+                    </button>
+                </form>
+
+                <form th:if="${carpool.status == 2}" th:action="@{/complete/{id}(id=${carpool.id})}" method="post">
+                    <button type="submit" onclick="return confirm('确认完成行程吗？')"
+                            class="px-4 py-2.5 bg-green-50 text-green-600 font-semibold rounded-xl hover:bg-green-100 transition">
+                        完成行程
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 我加入的拼车 -->
+    <div id="passenger-tab" class="tab-content">
+        <div th:if="${#lists.isEmpty(passengerCarpools)}" class="text-center py-16 bg-white rounded-3xl border border-dashed border-gray-200">
+            <i data-lucide="folder-empty" class="w-12 h-12 text-gray-300 mx-auto mb-4"></i>
+            <p class="text-gray-500 mb-4">暂无加入的拼车</p>
+            <a href="/" class="inline-block px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition">去拼车</a>
+        </div>
+
+        <div th:each="carpool : ${passengerCarpools}" class="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 mb-4 hover:shadow-md transition">
+            <div class="flex justify-between items-start mb-4">
+                <h3 class="text-xl font-bold text-gray-800">
+                    <span th:text="${carpool.fromPlace}"></span> → <span th:text="${carpool.toPlace}"></span>
+                </h3>
+                <div class="text-right">
+                    <p class="text-2xl font-bold text-indigo-600" th:text="${carpool.price}"></p>
+                    <p class="text-xs text-gray-400">元/人</p>
+                </div>
+            </div>
+
+            <div class="space-y-2.5 text-sm text-gray-600 mb-5">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="clock" class="w-4 h-4 text-gray-400"></i>
+                    <span th:text="${carpool.formattedDepartTime}"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <i data-lucide="user" class="w-4 h-4 text-gray-400"></i>
+                    发起人 <span th:text="${carpool.driverName}"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4 text-gray-400"></i>
+                    剩余 <span th:text="${carpool.seatsLeft}"></span>/<span th:text="${carpool.seatsTotal}"></span> 座
+                </div>
+                <div>
+                    <!-- 修正：用多个 th:if 替代三元运算符 -->
+                    <span th:if="${carpool.status == 0}" class="bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full text-xs font-semibold">招募中</span>
+                    <span th:if="${carpool.status == 1}" class="bg-orange-50 text-orange-600 px-2.5 py-1 rounded-full text-xs font-semibold">已成团</span>
+                    <span th:if="${carpool.status == 2}" class="bg-emerald-50 text-emerald-600 px-2.5 py-1 rounded-full text-xs font-semibold">已出发</span>
+                    <span th:if="${carpool.status == 3}" class="bg-green-50 text-green-700 px-2.5 py-1 rounded-full text-xs font-semibold">已完成</span>
+                    <span th:if="${carpool.status == 4}" class="bg-rose-50 text-rose-600 px-2.5 py-1 rounded-full text-xs font-semibold">已取消</span>
+                </div>
+            </div>
+
+            <div class="flex gap-3 flex-wrap">
+                <a th:href="@{/detail/{id}(id=${carpool.id})}"
+                   class="px-4 py-2.5 bg-indigo-50 text-indigo-600 font-semibold rounded-xl hover:bg-indigo-100 transition">
+                    查看详情
+                </a>
+
+                <a th:if="${carpool.status == 3}"
+                   th:href="@{/review/{carpoolId}/{userId}(carpoolId=${carpool.id}, userId=${carpool.driverId})}"
+                   class="px-4 py-2.5 bg-green-50 text-green-600 font-semibold rounded-xl hover:bg-green-100 transition">
+                    写评价
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+    function showTab(tabName) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabName + '-tab').classList.add('active');
+        event.target.classList.add('active');
+    }
+</script>
+</body>
+</html>

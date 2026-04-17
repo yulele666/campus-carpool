@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>发起拼车 | 校园拼车平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', 'Microsoft YaHei', sans-serif; }
+        .form-gradient { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<!-- 导航栏 -->
+<nav class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex justify-between items-center">
+        <a href="/" class="flex items-center gap-2 group">
+            <div class="bg-indigo-600 p-1.5 rounded-lg text-white group-hover:bg-indigo-700 transition">
+                <i data-lucide="home" class="w-5 h-5"></i>
+            </div>
+            <span class="font-bold text-gray-800 uppercase tracking-tight">校园拼车</span>
+        </a>
+        <div class="flex items-center gap-6">
+            <a href="/my-trips" class="text-sm font-medium text-gray-500 hover:text-indigo-600 transition">我的行程</a>
+            <div class="h-4 w-px bg-gray-200"></div>
+            <span sec:authentication="name" class="text-sm font-semibold text-gray-700"></span>
+        </div>
+    </div>
+</nav>
+
+<div class="max-w-2xl mx-auto px-4 py-12">
+    <!-- 头部标题 -->
+    <div class="text-center mb-10">
+        <h1 class="text-3xl font-black text-gray-800 mb-2">发起新的拼车</h1>
+        <p class="text-gray-500">填写行程信息，寻找志同道合的校友</p>
+    </div>
+
+    <!-- 错误提示 -->
+    <div th:if="${error}" class="mb-8 p-4 bg-rose-50 border border-rose-100 text-rose-600 rounded-2xl flex items-center gap-3 animate-bounce">
+        <i data-lucide="alert-circle" class="w-5 h-5 font-bold"></i>
+        <span th:text="${error}" class="font-medium"></span>
+    </div>
+
+    <!-- 主表单卡片 -->
+    <div class="bg-white rounded-[2rem] shadow-xl shadow-indigo-100/50 border border-gray-100 overflow-hidden">
+        <form th:action="@{/publish}" method="post" class="p-8 md:p-12 space-y-6">
+
+            <!-- 路线选择组 -->
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2 px-1 text-sm">起点与终点</label>
+                    <div class="space-y-3">
+                        <div class="relative group">
+                            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                <i data-lucide="map-pin" class="w-5 h-5 text-gray-400 group-focus-within:text-indigo-500 transition"></i>
+                            </div>
+                            <input type="text" name="fromPlace" required
+                                   class="block w-full pl-11 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none transition"
+                                   placeholder="你要从哪里出发？（如：宿舍1号楼）">
+                        </div>
+
+                        <div class="flex justify-center -my-2">
+                            <div class="bg-gray-100 p-1 rounded-full border-4 border-white z-10">
+                                <i data-lucide="arrow-down" class="w-4 h-4 text-gray-400"></i>
+                            </div>
+                        </div>
+
+                        <div class="relative group">
+                            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                <i data-lucide="navigation" class="w-5 h-5 text-gray-400 group-focus-within:text-purple-500 transition"></i>
+                            </div>
+                            <input type="text" name="toPlace" required
+                                   class="block w-full pl-11 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-purple-500 focus:bg-white outline-none transition"
+                                   placeholder="你要去往哪里？（如：虹桥火车站）">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 时间与人数 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2 px-1">出发日期与时间</label>
+                    <div class="relative group">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-indigo-500">
+                            <i data-lucide="calendar" class="w-5 h-5"></i>
+                        </div>
+                        <input type="datetime-local" name="departTime" required
+                               class="block w-full pl-11 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2 px-1">可容纳人数</label>
+                    <div class="relative group">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-indigo-500">
+                            <i data-lucide="users" class="w-5 h-5"></i>
+                        </div>
+                        <select name="seatsTotal"
+                                class="block w-full pl-11 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none transition appearance-none cursor-pointer">
+                            <option value="1">1 座位</option>
+                            <option value="2">2 座位</option>
+                            <option value="3">3 座位</option>
+                            <option value="4" selected>4 座位 (推荐)</option>
+                            <option value="5">5 座位</option>
+                            <option value="6">6 座位</option>
+                            <option value="7">7 座位</option>
+                        </select>
+                        <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-gray-400">
+                            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 价格 -->
+            <div>
+                <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2 px-1 text-sm">人均分摊价格 (可选)</label>
+                <div class="relative group">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <i data-lucide="banknote" class="w-5 h-5 text-gray-400 group-focus-within:text-emerald-500 transition"></i>
+                    </div>
+                    <input type="number" name="price" step="0.01"
+                           class="block w-full pl-11 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-none transition"
+                           placeholder="请输入金额">
+                    <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                        <span class="text-gray-400 font-bold">RMB / 人</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 备注 -->
+            <div>
+                <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2 px-1">备注说明</label>
+                <div class="relative group">
+                    <div class="absolute top-4 left-4 pointer-events-none">
+                        <i data-lucide="message-square" class="w-5 h-5 text-gray-400 group-focus-within:text-indigo-500 transition"></i>
+                    </div>
+                    <textarea name="remark" rows="3"
+                              class="block w-full pl-11 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none transition resize-none"
+                              placeholder="有什么想告诉拼友的？如：不吃零食、准时出发..."></textarea>
+                </div>
+            </div>
+
+            <!-- 提交按钮 -->
+            <div class="pt-4 space-y-4">
+                <button type="submit"
+                        class="w-full py-4 bg-indigo-600 text-white font-black rounded-2xl shadow-xl shadow-indigo-200 hover:bg-slate-900 transition-all hover:-translate-y-1 active:scale-[0.98]">
+                    立即发布行程
+                </button>
+                <button type="button" onclick="location.href='/'"
+                        class="w-full py-4 text-gray-400 font-bold hover:text-gray-600 transition">
+                    取消并返回首页
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<footer class="py-8 text-center text-gray-400 text-sm">
+    <p>请确保发布的行程真实有效，文明出行</p>
+</footer>
+
+<script>
+    lucide.createIcons();
+</script>
+</body>
+</html>

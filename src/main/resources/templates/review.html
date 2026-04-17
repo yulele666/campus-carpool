@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>评价拼车 | 校园拼车平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', 'Microsoft YaHei', sans-serif; }
+        .bg-gradient-header { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); }
+        .star { color: #d1d5db; cursor: pointer; transition: all 0.2s; }
+        .star.active { color: #fbbf24; }
+        .star:hover { color: #fbbf24; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen pb-20">
+
+<!-- 统一导航栏 -->
+<nav class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex justify-between items-center">
+        <a href="/my-trips" class="flex items-center gap-2">
+            <div class="bg-indigo-600 p-1.5 rounded-lg text-white">
+                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+            </div>
+            <span class="font-bold text-gray-800">返回我的行程</span>
+        </a>
+        <div class="flex items-center gap-6 text-sm font-medium text-gray-500">
+            <a href="/messages" class="relative group">
+                <i data-lucide="message-circle" class="w-5 h-5"></i>
+                <span th:if="${unreadCount > 0}" th:text="${unreadCount}"
+                      class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] w-4 h-4 flex items-center justify-center rounded-full"></span>
+            </a>
+            <span sec:authentication="name" class="text-gray-700"></span>
+        </div>
+    </div>
+</nav>
+
+<div class="max-w-xl mx-auto px-4 py-10">
+    <!-- 标题卡片 -->
+    <div class="bg-gradient-header rounded-3xl p-8 text-white mb-6 text-center">
+        <h1 class="text-3xl font-bold mb-2 flex items-center justify-center gap-2">
+            <i data-lucide="star" class="w-8 h-8"></i>
+            评价拼车
+        </h1>
+        <p class="opacity-90">感谢你的真实反馈，让出行更安心</p>
+    </div>
+
+    <!-- 评价主卡片 -->
+    <div class="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
+        <!-- 行程信息 -->
+        <div class="bg-gray-50 p-5 rounded-2xl mb-6">
+            <div class="flex items-center gap-2 mb-2">
+                <i data-lucide="map-pin" class="w-4 h-4 text-indigo-600"></i>
+                <span class="text-gray-700 font-medium">行程：</span>
+                <span th:text="${carpool.fromPlace}"></span>
+                <span class="text-gray-400">→</span>
+                <span th:text="${carpool.toPlace}"></span>
+            </div>
+            <div class="flex items-center gap-2 mb-2">
+                <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
+                <span class="text-gray-700 font-medium">时间：</span>
+                <span th:text="${carpool.formattedDepartTime}"></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <i data-lucide="user" class="w-4 h-4 text-indigo-600"></i>
+                <span class="text-gray-700 font-medium">发起人：</span>
+                <span th:text="${carpool.driverName}"></span>
+            </div>
+        </div>
+
+        <!-- 星级评分 -->
+        <div class="flex justify-center gap-3 my-6" id="stars">
+            <span class="star text-4xl" data-rating="1">★</span>
+            <span class="star text-4xl" data-rating="2">★</span>
+            <span class="star text-4xl" data-rating="3">★</span>
+            <span class="star text-4xl" data-rating="4">★</span>
+            <span class="star text-4xl" data-rating="5">★</span>
+        </div>
+
+        <div id="ratingValue" class="text-center text-gray-500 mb-6">
+            点击星星选择评分
+        </div>
+
+        <!-- 评价内容 -->
+        <textarea id="content" rows="4"
+                  class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-500 transition"
+                  placeholder="写下你的评价（选填）"></textarea>
+
+        <!-- 错误提示 -->
+        <div id="errorMsg" class="text-rose-500 text-center mt-3 text-sm"></div>
+
+        <!-- 提交按钮 -->
+        <button onclick="submitReview()"
+                class="w-full mt-4 bg-indigo-600 text-white font-bold py-3.5 rounded-xl hover:bg-indigo-700 transition shadow-lg shadow-indigo-100">
+            提交评价
+        </button>
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+    let selectedRating = 0;
+
+    // 星星评分
+    document.querySelectorAll('.star').forEach(star => {
+        star.addEventListener('click', function () {
+            selectedRating = parseInt(this.dataset.rating);
+            updateStars();
+        });
+    });
+
+    function updateStars() {
+        document.querySelectorAll('.star').forEach((star, index) => {
+            if (index < selectedRating) star.classList.add('active');
+            else star.classList.remove('active');
+        });
+        document.getElementById('ratingValue').innerText =
+            selectedRating + ' 星 - ' + getRatingText(selectedRating);
+    }
+
+    function getRatingText(rating) {
+        if (rating === 5) return '非常满意';
+        if (rating === 4) return '满意';
+        if (rating === 3) return '一般';
+        if (rating === 2) return '不满意';
+        if (rating === 1) return '非常不满意';
+        return '点击星星选择评分';
+    }
+
+    // 提交评价
+    function submitReview() {
+        const err = document.getElementById('errorMsg');
+        if (selectedRating === 0) {
+            err.innerText = '请选择评分';
+            return;
+        }
+        err.innerText = '';
+
+        const content = document.getElementById('content').value.trim();
+        const path = window.location.pathname.split('/');
+        const carpoolId = path[2];
+        const toUserId = path[3];
+
+        fetch('/review/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                carpoolId: parseInt(carpoolId),
+                toUserId: parseInt(toUserId),
+                rating: selectedRating,
+                content: content
+            })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert('评价成功！');
+                    window.location.href = '/my-trips';
+                } else {
+                    err.innerText = data.message || '评价失败';
+                }
+            })
+            .catch(e => {
+                err.innerText = '提交失败，请重试';
+                console.error(e);
+            });
+    }
+</script>
+</body>
+</html>

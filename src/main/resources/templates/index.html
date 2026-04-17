@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园拼车平台 | 现代出行</title>
+    <!-- 引入 Tailwind CSS & Lucide 图标 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', 'Microsoft YaHei', sans-serif; }
+        .hero-gradient { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<!-- 导航栏 -->
+<nav class="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16 items-center">
+            <div class="flex items-center gap-2">
+                <div class="bg-indigo-600 p-2 rounded-lg text-white">
+                    <i data-lucide="car"></i>
+                </div>
+                <span class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600">
+                        校园拼车
+                    </span>
+            </div>
+
+            <div class="hidden md:flex items-center space-x-6 text-gray-600 font-medium">
+                <a href="/" class="text-indigo-600">首页</a>
+                <a href="/publish" class="hover:text-indigo-600 transition">发布拼车</a>
+                <a href="/my-trips" class="hover:text-indigo-600 transition">我的行程</a>
+                <a href="/favorites" class="hover:text-indigo-600 transition text-sm">我的收藏</a>
+                <a href="/messages" class="relative group transition">
+                    消息中心
+                    <span th:if="${unreadCount > 0}" th:text="${unreadCount}"
+                          class="absolute -top-2 -right-3 px-1.5 py-0.5 text-[10px] bg-red-500 text-white rounded-full"></span>
+                </a>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <div class="text-sm text-gray-500 mr-2">
+                    Hi, <span class="font-semibold text-gray-700" sec:authentication="name"></span>
+                </div>
+                <a href="/logout" class="text-sm px-4 py-2 text-gray-500 hover:bg-gray-100 rounded-full transition">退出</a>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- Hero 区域 -->
+<div class="hero-gradient pt-16 pb-32 px-4 shadow-inner">
+    <div class="max-w-4xl mx-auto text-center text-white">
+        <h1 class="text-4xl md:text-5xl font-extrabold mb-4 tracking-tight">结伴同行，更省心</h1>
+        <p class="text-indigo-100 text-lg opacity-90">便捷、安全、环保的校园专属拼车服务</p>
+    </div>
+</div>
+
+<!-- 搜索筛选区 (向上偏移) -->
+<div class="max-w-6xl mx-auto px-4 -mt-20">
+    <div class="bg-white rounded-2xl shadow-xl p-6 md:p-8">
+        <form th:action="@{/search}" method="get" class="space-y-6">
+            <!-- 第一行：地点 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="relative">
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">出发地</label>
+                    <div class="relative text-gray-400 focus-within:text-indigo-600 transition">
+                        <i data-lucide="map-pin" class="absolute left-3 top-3 w-5 h-5"></i>
+                        <input type="text" name="fromPlace" th:value="${search.fromPlace}"
+                               class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none transition"
+                               placeholder="输入出发地">
+                    </div>
+                </div>
+                <div class="relative">
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">目的地</label>
+                    <div class="relative text-gray-400 focus-within:text-purple-600 transition">
+                        <i data-lucide="navigation" class="absolute left-3 top-3 w-5 h-5"></i>
+                        <input type="text" name="toPlace" th:value="${search.toPlace}"
+                               class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:bg-white outline-none transition"
+                               placeholder="输入目的地">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 第二行：时间、价格、排序 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">出发日期</label>
+                    <input type="date" name="departDate" th:value="${search.departDate}"
+                           class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition uppercase text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">价格区间 (元)</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" name="minPrice" th:value="${search.minPrice}" placeholder="最低"
+                               class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                        <span class="text-gray-400">—</span>
+                        <input type="number" name="maxPrice" th:value="${search.maxPrice}" placeholder="最高"
+                               class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">排序方式</label>
+                    <select name="sortBy" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                        <option value="time" th:selected="${search.sortBy == 'time'}">🕒 时间优先</option>
+                        <option value="price" th:selected="${search.sortBy == 'price'}">💰 价格最低</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 搜索按钮组 -->
+            <div class="flex flex-col sm:flex-row gap-4 pt-2">
+                <button type="submit" class="flex-1 bg-indigo-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-200 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all">
+                    开始搜索
+                </button>
+                <a href="/" class="px-8 py-4 bg-gray-100 text-gray-500 text-center font-semibold rounded-xl hover:bg-gray-200 transition">
+                    重置条件
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 列表区域 -->
+<main class="max-w-7xl mx-auto px-4 py-12">
+    <div class="flex items-center justify-between mb-8 px-2">
+        <h2 class="text-2xl font-bold text-gray-800">最新行程推荐</h2>
+        <p class="text-gray-500 text-sm">为你匹配附近的出发请求</p>
+    </div>
+
+    <!-- 空状态展示 -->
+    <div th:if="${#lists.isEmpty(carpoolList)}" class="bg-white rounded-3xl p-20 text-center shadow-sm border border-dashed border-gray-200">
+        <div class="inline-flex p-4 rounded-full bg-gray-50 text-gray-400 mb-4">
+            <i data-lucide="ghost" class="w-12 h-12"></i>
+        </div>
+        <h3 class="text-xl font-semibold text-gray-700">暂无行程</h3>
+        <p class="text-gray-400 mt-2">换个搜索关键词，或者抢先发布一个吧！</p>
+        <a href="/publish" class="mt-6 inline-block text-indigo-600 font-semibold hover:underline">去发布行程 &rarr;</a>
+    </div>
+
+    <!-- 卡片列表布局 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div th:each="carpool : ${carpoolList}" class="group bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:ring-2 hover:ring-indigo-500/20 transition-all duration-300">
+            <div class="flex justify-between items-start mb-6">
+                <div class="space-y-4 flex-1">
+                    <!-- 出发目的地路线图 -->
+                    <div class="relative pl-6 border-l-2 border-dashed border-indigo-200 space-y-6">
+                        <div class="relative">
+                            <span class="absolute -left-[33px] top-0.5 w-4 h-4 rounded-full border-4 border-white bg-indigo-600 ring-1 ring-indigo-600"></span>
+                            <p class="text-xs text-gray-400 mb-0.5">出发地</p>
+                            <p class="font-bold text-gray-800 text-lg leading-tight" th:text="${carpool.fromPlace}"></p>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute -left-[33px] top-0.5 w-4 h-4 rounded-full border-4 border-white bg-purple-500 ring-1 ring-purple-500"></span>
+                            <p class="text-xs text-gray-400 mb-0.5">目的地</p>
+                            <p class="font-bold text-gray-800 text-lg leading-tight" th:text="${carpool.toPlace}"></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="text-2xl font-black text-rose-500" th:text="${carpool.price}"></span>
+                    <span class="text-rose-500 text-sm font-bold">元/人</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 py-4 border-t border-gray-50 text-sm">
+                <div class="flex items-center gap-2 text-gray-600">
+                    <i data-lucide="clock" class="w-4 h-4 text-indigo-500"></i>
+                    <span th:text="${carpool.formattedDepartTime}"></span>
+                </div>
+                <div class="flex items-center gap-2 text-gray-600">
+                    <i data-lucide="users" class="w-4 h-4 text-indigo-500"></i>
+                    <span>剩余: <span class="font-semibold text-green-600" th:text="${carpool.seatsLeft}"></span> 位</span>
+                </div>
+                <div class="flex items-center gap-2 text-gray-600">
+                    <i data-lucide="user-circle" class="w-4 h-4 text-indigo-500"></i>
+                    <span th:text="${carpool.driverName}"></span>
+                </div>
+            </div>
+
+            <a th:href="@{/detail/{id}(id=${carpool.id})}"
+               class="mt-6 block w-full text-center py-3 bg-gray-50 border border-gray-100 rounded-xl text-indigo-600 font-bold hover:bg-indigo-600 hover:text-white hover:border-transparent transition duration-300">
+                查看详情与预订
+            </a>
+        </div>
+    </div>
+</main>
+
+<footer class="py-12 border-t border-gray-100 text-center">
+    <p class="text-gray-400 text-sm">© 2026 校园拼车平台 - 提供安全便捷的校园出行方案</p>
+</footer>
+
+<script>
+    // 初始化 Lucide 图标
+    lucide.createIcons();
+</script>
+</body>
+</html>

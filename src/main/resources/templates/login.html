@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>欢迎登录 - 校园拼车平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .bg-login {
+            background-color: #6366f1;
+            background-image:
+                    radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%),
+                    radial-gradient(at 50% 0%, hsla(225,39%,30%,1) 0, transparent 50%),
+                    radial-gradient(at 100% 0%, hsla(339,49%,30%,1) 0, transparent 50%);
+        }
+    </style>
+</head>
+<body class="bg-login min-h-screen flex items-center justify-center p-4">
+
+<!-- 装饰球 - 增加氛围感 -->
+<div class="fixed top-20 left-20 w-32 h-32 bg-indigo-500/20 rounded-full blur-3xl"></div>
+<div class="fixed bottom-20 right-20 w-64 h-64 bg-purple-500/20 rounded-full blur-3xl"></div>
+
+<div class="w-full max-w-md relative">
+    <!-- 登录卡片 -->
+    <div class="bg-white/95 backdrop-blur-sm rounded-[2.5rem] p-8 md:p-12 shadow-2xl border border-white/20">
+
+        <!-- Logo & 标题 -->
+        <div class="text-center mb-10">
+            <div class="inline-flex p-4 rounded-3xl bg-indigo-600 text-white shadow-lg shadow-indigo-200 mb-6">
+                <i data-lucide="car" class="w-8 h-8"></i>
+            </div>
+            <h1 class="text-3xl font-black text-gray-800 tracking-tight">欢迎回来</h1>
+            <p class="text-gray-500 mt-2 font-medium">开启你的惬意校内旅程</p>
+        </div>
+
+        <!-- 错误提示 -->
+        <div th:if="${param.error}" class="mb-6 p-4 bg-rose-50 border border-rose-100 rounded-2xl flex items-center gap-3 text-rose-600 animate-in fade-in slide-in-from-top-4 duration-300">
+            <i data-lucide="circle-alert" class="w-5 h-5"></i>
+            <span class="text-sm font-semibold text-center">用户名或密码错误，请查证</span>
+        </div>
+
+        <!-- 登录表单 -->
+        <form th:action="@{/doLogin}" method="post" class="space-y-6">
+            <!-- 用户名 -->
+            <div>
+                <label class="block text-xs font-black text-gray-400 uppercase tracking-[0.2em] mb-2 ml-1">用户名</label>
+                <div class="relative group">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-indigo-600 transition-colors">
+                        <i data-lucide="user" class="w-5 h-5"></i>
+                    </div>
+                    <input type="text" name="username" required autofocus
+                           class="block w-full pl-12 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-indigo-600 focus:bg-white outline-none transition-all"
+                           placeholder="您的学号/用户名">
+                </div>
+            </div>
+
+            <!-- 密码 -->
+            <div>
+                <div class="flex justify-between items-center mb-2 ml-1">
+                    <label class="text-xs font-black text-gray-400 uppercase tracking-[0.2em]">密码</label>
+                </div>
+                <div class="relative group">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-purple-600 transition-colors">
+                        <i data-lucide="lock" class="w-5 h-5"></i>
+                    </div>
+                    <input type="password" name="password" required
+                           class="block w-full pl-12 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-purple-600 focus:bg-white outline-none transition-all"
+                           placeholder="••••••••">
+                </div>
+            </div>
+
+            <!-- 登录按钮 -->
+            <div class="pt-4">
+                <button type="submit"
+                        class="w-full bg-slate-900 text-white font-black py-4 rounded-2xl shadow-xl shadow-slate-200 hover:bg-indigo-700 hover:-translate-y-1 active:scale-[0.98] transition-all duration-300">
+                    进入平台
+                </button>
+                <div class="mt-6 text-center">
+                    <p class="text-sm text-gray-500">
+                        还没有账号？
+                        <a href="/register" class="text-indigo-600 font-bold hover:underline underline-offset-4 ml-1">立即注册</a>
+                    </p>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- 页脚小字 -->
+    <p class="text-center text-white/50 text-xs mt-8">
+        &copy; 2023 校园拼车平台 - 为校园生活缩短距离
+    </p>
+</div>
+
+<script>
+    // 初始化图标
+    lucide.createIcons();
+</script>
+</body>
+</html>
