@@ -3,17 +3,20 @@ package com.example.campuscarpool.service;
 import com.example.campuscarpool.dto.CarpoolListDTO;
 import com.example.campuscarpool.entity.Carpool;
 import com.example.campuscarpool.entity.JoinRecord;
+import com.example.campuscarpool.entity.User;
 import com.example.campuscarpool.mapper.CarpoolMapper;
 import com.example.campuscarpool.mapper.JoinRecordMapper;
+import com.example.campuscarpool.mapper.UserMapper;
+import com.example.campuscarpool.util.AmapUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
-import com.example.campuscarpool.util.AmapUtil;  // 添加这一行
 import org.springframework.transaction.annotation.Transactional;
 import com.example.campuscarpool.dto.CarpoolSearchDTO;
-import java.util.List;
-import com.example.campuscarpool.entity.User;
-import com.example.campuscarpool.mapper.UserMapper;
+
 import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class CarpoolService {
@@ -24,42 +27,194 @@ public class CarpoolService {
     @Autowired
     private JoinRecordMapper joinRecordMapper;
 
-    // 获取所有正在招募的拼车（包含发起人姓名）
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private MessageService messageService;
+
+    @Autowired
+    private AmapUtil amapUtil;
+
+    @Autowired
+    private RedisTemplate<String, Object> redisTemplate;
+
+    // 缓存Key前缀
+    private static final String CACHE_KEY_ACTIVE_LIST = "carpool:active:list";
+    private static final String CACHE_KEY_DETAIL = "carpool:detail:";
+    private static final String CACHE_KEY_SEARCH = "carpool:search:";
+
+    // ========== 原有方法（加缓存） ==========
+
+    /**
+     * 获取所有正在招募的拼车（带缓存）
+     */
     public List<CarpoolListDTO> getActiveListWithDriver() {
-        return carpoolMapper.findActiveListWithDriver();
+        // 1. 从Redis获取
+        List<CarpoolListDTO> list = (List<CarpoolListDTO>) redisTemplate.opsForValue().get(CACHE_KEY_ACTIVE_LIST);
+
+        if (list == null) {
+            // 2. 缓存未命中，查数据库
+            list = carpoolMapper.findActiveListWithDriver();
+            // 3. 写入缓存，5分钟过期
+            if (list != null && !list.isEmpty()) {
+                redisTemplate.opsForValue().set(CACHE_KEY_ACTIVE_LIST, list, 5, TimeUnit.MINUTES);
+            }
+        }
+        return list;
     }
 
-    // 根据ID获取拼车
-    public Carpool getById(Integer id) {
-        return carpoolMapper.getById(id);
-    }
-
-    // 获取发起人发布的拼车
-    public List<Carpool> getByDriverId(Integer driverId) {
-        return carpoolMapper.findByDriverId(driverId);
-    }
-
-    // 获取拼车详情（包含发起人姓名）
+    /**
+     * 获取拼车详情（带缓存）
+     */
     public CarpoolListDTO getDetailById(Integer id) {
-        return carpoolMapper.getDetailById(id);
+        String key = CACHE_KEY_DETAIL + id;
+        CarpoolListDTO dto = (CarpoolListDTO) redisTemplate.opsForValue().get(key);
+
+        if (dto == null) {
+            dto = carpoolMapper.getDetailById(id);
+            if (dto != null) {
+                redisTemplate.opsForValue().set(key, dto, 10, TimeUnit.MINUTES);
+            }
+        }
+        return dto;
     }
 
-    // 发布拼车
+    /**
+     * 发布拼车（删除缓存）
+     */
     @Transactional
     public boolean publish(Carpool carpool) {
         carpool.setSeatsLeft(carpool.getSeatsTotal());
         carpool.setStatus(0);
-        return carpoolMapper.insert(carpool) > 0;
+        int result = carpoolMapper.insert(carpool);
+
+        if (result > 0) {
+            // 删除缓存，让下次查询重新加载
+            clearCache();
+        }
+        return result > 0;
     }
 
-    // 取消拼车
+    /**
+     * 取消拼车（删除缓存）
+     */
     @Transactional
     public boolean cancel(Integer id) {
-        return carpoolMapper.cancel(id) > 0;
+        int result = carpoolMapper.cancel(id);
+        if (result > 0) {
+            clearCache();
+            redisTemplate.delete(CACHE_KEY_DETAIL + id);
+        }
+        return result > 0;
     }
 
+    /**
+     * 更新拼车状态（删除缓存）
+     */
+    @Transactional
+    public boolean updateStatus(Integer carpoolId, Integer status) {
+        int result = carpoolMapper.updateStatus(carpoolId, status);
+        if (result > 0) {
+            clearCache();
+            redisTemplate.delete(CACHE_KEY_DETAIL + carpoolId);
+        }
+        return result > 0;
+    }
 
-    // 获取用户加入的拼车（带详情）
+    /**
+     * 搜索拼车（带缓存，按参数）
+     */
+    public List<CarpoolListDTO> searchCarpool(CarpoolSearchDTO searchDTO) {
+        // 根据搜索参数生成缓存key
+        String cacheKey = CACHE_KEY_SEARCH + searchDTO.hashCode();
+        List<CarpoolListDTO> result = (List<CarpoolListDTO>) redisTemplate.opsForValue().get(cacheKey);
+
+        if (result == null) {
+            result = carpoolMapper.searchCarpool(searchDTO);
+            if (result != null && !result.isEmpty()) {
+                redisTemplate.opsForValue().set(cacheKey, result, 3, TimeUnit.MINUTES);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 加入拼车（乐观锁防超卖）
+     */
+    @Transactional
+    public boolean joinCarpool(Integer carpoolId, Integer passengerId) {
+        // 最多重试3次
+        int maxRetry = 3;
+        for (int retry = 0; retry < maxRetry; retry++) {
+            // 1. 查询当前拼车信息
+            Carpool carpool = carpoolMapper.getById(carpoolId);
+            if (carpool == null) {
+                return false;
+            }
+
+            Integer seatsLeft = carpool.getSeatsLeft();
+            if (seatsLeft == null || seatsLeft <= 0) {
+                return false;
+            }
+
+            if (carpool.getDriverId().equals(passengerId)) {
+                return false;
+            }
+
+            int exists = joinRecordMapper.countByCarpoolAndPassenger(carpoolId, passengerId);
+            if (exists > 0) {
+                return false;
+            }
+
+            // 2. 乐观锁更新（注意：你的Mapper需要加version字段）
+            // 注意：如果你的carpool表没有version字段，需要先执行ALTER TABLE添加
+            int updateResult = carpoolMapper.updateSeatsWithVersion(carpoolId, seatsLeft - 1,
+                    (seatsLeft - 1 == 0) ? 1 : 0, carpool.getVersion());
+
+            if (updateResult > 0) {
+                // 更新成功
+                JoinRecord record = new JoinRecord();
+                record.setCarpoolId(carpoolId);
+                record.setPassengerId(passengerId);
+                joinRecordMapper.insert(record);
+
+                User passenger = userMapper.getById(passengerId);
+                messageService.sendJoinRequest(carpool.getDriverId(), passengerId, carpoolId, passenger.getUsername());
+
+                // 删除缓存
+                clearCache();
+                redisTemplate.delete(CACHE_KEY_DETAIL + carpoolId);
+
+                return true;
+            }
+
+            // 更新失败，重试前短暂等待
+            if (retry < maxRetry - 1) {
+                try { Thread.sleep(10); } catch (InterruptedException e) {}
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 清除列表相关缓存
+     */
+    private void clearCache() {
+        redisTemplate.delete(CACHE_KEY_ACTIVE_LIST);
+        // 注意：搜索缓存无法全部清除，可以设置较短过期时间
+    }
+
+    // ========== 以下是你原有的其他方法（保持不变） ==========
+
+    public Carpool getById(Integer id) {
+        return carpoolMapper.getById(id);
+    }
+
+    public List<Carpool> getByDriverId(Integer driverId) {
+        return carpoolMapper.findByDriverId(driverId);
+    }
+
     public List<CarpoolListDTO> getJoinedCarpools(Integer userId) {
         System.out.println("=== 查询用户加入的拼车 ===");
         System.out.println("用户ID: " + userId);
@@ -81,111 +236,49 @@ public class CarpoolService {
         return result;
     }
 
-    // 完成行程（只有发起人可以操作）
     @Transactional
     public boolean completeTrip(Integer carpoolId, Integer userId) {
         Carpool carpool = carpoolMapper.getById(carpoolId);
         if (carpool == null) {
             return false;
         }
-        // 只有发起人才能完成行程
         if (!carpool.getDriverId().equals(userId)) {
             return false;
         }
-        // 只有已出发(2)的拼车才能完成
         if (carpool.getStatus() != 2) {
             return false;
         }
-        return carpoolMapper.updateStatus(carpoolId, 3) > 0;  // 3 = 已完成
+        boolean result = carpoolMapper.updateStatus(carpoolId, 3) > 0;
+        if (result) {
+            clearCache();
+            redisTemplate.delete(CACHE_KEY_DETAIL + carpoolId);
+        }
+        return result;
     }
 
-    // 更新拼车状态
-    @Transactional
-    public boolean updateStatus(Integer carpoolId, Integer status) {
-        return carpoolMapper.updateStatus(carpoolId, status) > 0;
-    }
-
-    // 完成行程（用于评价）
     @Transactional
     public boolean completeTrip(Integer carpoolId) {
-        // 更新拼车状态为已完成(3)
-        return carpoolMapper.updateStatus(carpoolId, 3) > 0;
+        boolean result = carpoolMapper.updateStatus(carpoolId, 3) > 0;
+        if (result) {
+            clearCache();
+            redisTemplate.delete(CACHE_KEY_DETAIL + carpoolId);
+        }
+        return result;
     }
-
-    // 搜索拼车
-    public List<CarpoolListDTO> searchCarpool(CarpoolSearchDTO searchDTO) {
-        return carpoolMapper.searchCarpool(searchDTO);
-    }
-
-
-    @Autowired
-    private AmapUtil amapUtil;
 
     public CarpoolListDTO getDetailWithMap(Integer id) {
-        CarpoolListDTO dto = carpoolMapper.getDetailById(id);
+        CarpoolListDTO dto = getDetailById(id);  // 使用带缓存的方法
         if (dto != null) {
-            // 获取距离和预计时间
             AmapUtil.DistanceInfo info = amapUtil.getDistance(dto.getFromPlace(), dto.getToPlace());
             if (info != null) {
                 dto.setDistance(info.distance);
                 dto.setDuration(info.duration);
             }
-            // 获取静态地图URL
             dto.setStaticMapUrl(amapUtil.getStaticMapUrl(dto.getFromPlace(), dto.getToPlace()));
         }
         return dto;
     }
 
-
-    @Autowired
-    private MessageService messageService;
-
-    // 加入拼车
-    @Transactional
-    public boolean joinCarpool(Integer carpoolId, Integer passengerId) {
-        Carpool carpool = carpoolMapper.getById(carpoolId);
-        if (carpool == null) {
-            return false;
-        }
-
-        Integer seatsLeft = carpool.getSeatsLeft();
-        if (seatsLeft == null || seatsLeft <= 0) {
-            return false;
-        }
-
-        if (carpool.getDriverId().equals(passengerId)) {
-            return false;
-        }
-
-        int exists = joinRecordMapper.countByCarpoolAndPassenger(carpoolId, passengerId);
-        if (exists > 0) {
-            return false;
-        }
-
-        int newSeatsLeft = seatsLeft - 1;
-        int newStatus = newSeatsLeft == 0 ? 1 : 0;
-        int updateResult = carpoolMapper.updateSeats(carpoolId, newSeatsLeft, newStatus);
-
-        if (updateResult > 0) {
-            JoinRecord record = new JoinRecord();
-            record.setCarpoolId(carpoolId);
-            record.setPassengerId(passengerId);
-            joinRecordMapper.insert(record);
-
-            // 获取乘客姓名
-            User passenger = userMapper.getById(passengerId);
-
-            // 发送加入申请通知给车主
-            messageService.sendJoinRequest(carpool.getDriverId(), passengerId, carpoolId, passenger.getUsername());
-
-            return true;
-        }
-        return false;
-    }
-
-    @Autowired
-    private UserMapper userMapper;
-    // 确认乘客加入
     @Transactional
     public boolean confirmPassenger(Integer recordId, Integer driverId) {
         JoinRecord record = joinRecordMapper.getById(recordId);
@@ -198,27 +291,19 @@ public class CarpoolService {
             return false;
         }
 
-        // 更新记录状态为已确认
         int result = joinRecordMapper.updateStatus(recordId, 1);
         if (result > 0) {
-            // 获取司机姓名
             User driver = userMapper.getById(driverId);
-
-            // 发送确认通知给乘客
             messageService.sendJoinConfirm(record.getPassengerId(), carpool.getId(), driver.getUsername());
-
             return true;
         }
         return false;
     }
 
-
-    // 根据ID列表获取拼车详情
     public List<CarpoolListDTO> getCarpoolsByIds(List<Integer> ids) {
         if (ids == null || ids.isEmpty()) {
             return new ArrayList<>();
         }
         return carpoolMapper.getCarpoolsByIds(ids);
     }
-
 }

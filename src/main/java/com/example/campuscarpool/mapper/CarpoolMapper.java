@@ -141,4 +141,13 @@ public interface CarpoolMapper {
     @Select("SELECT * FROM carpool WHERE status IN (1, 2)")
     List<Carpool> findActiveCarpools();
 
+    /**
+     * 乐观锁更新座位（防止超卖）
+     */
+    @Update("UPDATE carpool SET seats_left = #{seatsLeft}, status = #{status}, version = version + 1 " +
+            "WHERE id = #{id} AND version = #{version}")
+    int updateSeatsWithVersion(@Param("id") Integer id,
+                               @Param("seatsLeft") Integer seatsLeft,
+                               @Param("status") Integer status,
+                               @Param("version") Integer version);
 }

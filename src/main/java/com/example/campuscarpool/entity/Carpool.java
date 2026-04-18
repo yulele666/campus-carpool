@@ -19,6 +19,7 @@ public class Carpool {
     private Integer status;             // 0:招募中 1:已成团 2:已出发 3:已完成 4:已取消
     private LocalDateTime createTime;   // 发布时间
     private LocalDateTime updateTime;   // 更新时间
+    private Integer version;  // 乐观锁版本号
 
     // 添加格式化时间的方法
     public String getFormattedDepartTime() {

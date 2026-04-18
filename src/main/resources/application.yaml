@@ -16,6 +16,8 @@ spring:
       min-idle: 5
       max-active: 20
 
+
+
   thymeleaf:
     cache: false
     encoding: UTF-8
@@ -35,7 +37,27 @@ logging:
   level:
     com.example.campuscarpool: debug
 
+
+
+
 # 高德地图配置
 amap:
   key: d33588037031441d4afc941ab385295e          # Web服务Key（距离计算）
   web-key: fcdb338e8442e7fe802d914ece943873      # Web端Key（静态地图）
+
+
+  # ========== 以下是新增配置 ==========
+
+  # Redis 配置（用于缓存）
+  spring:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
