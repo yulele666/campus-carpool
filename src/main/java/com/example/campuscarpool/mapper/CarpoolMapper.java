@@ -43,7 +43,7 @@ public interface CarpoolMapper {
 
     // 根据ID查询拼车（不包含发起人姓名）- 修改这里
     @Select("SELECT id, driver_id, from_place, to_place, depart_time, " +
-            "seats_total, seats_left, price, remark, status, create_time, update_time " +
+            "seats_total, seats_left, price, remark, status, create_time, update_time, version " +
             "FROM carpool WHERE id = #{id}")
     @Results(id = "carpoolEntityResult", value = {
             @Result(column = "id", property = "id"),
@@ -57,7 +57,8 @@ public interface CarpoolMapper {
             @Result(column = "remark", property = "remark"),
             @Result(column = "status", property = "status"),
             @Result(column = "create_time", property = "createTime"),
-            @Result(column = "update_time", property = "updateTime")
+            @Result(column = "update_time", property = "updateTime"),
+            @Result(column = "version", property = "version")
     })
     Carpool getById(Integer id);
 
